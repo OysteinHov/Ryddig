@@ -89,7 +89,45 @@ function dayPlan(d) {
     if (isH2(d)) out.push(sec('helg2', 'Annenhver helg – denne helgen', hk));
     if (isH3(d)) out.push(sec('helg3', 'Hver tredje helg – denne helgen', hk));
   }
+  const hang = hangingItems(d);
+  if (hang.length) out.unshift({ label: 'Henger igjen fra sist – ikke gjort ennå', items: hang });
   return out.filter(s => s.items.length);
+}
+
+// ---------- Helgegjøremål som henger igjen ----------
+// Ble et helgegjøremål ikke krysset av sist det skulle gjøres, vises det
+// hver dag etterpå til det er gjort. Er det på listen igjen denne helgen,
+// vises det bare én gang (i helgens liste).
+const WEEKEND_RULES = { helg: () => true, helg2: d => isH2(d), helg3: d => isH3(d) };
+const weekKey = d => { const { y, w } = isoWeek(d); return `${y}-W${w}`; };
+function hangingItems(d) {
+  const weekend = d.getDay() === 0 || d.getDay() === 6;
+  const thisSat = addDays(d, -((d.getDay() + 1) % 7));   // lørdagen i/før denne helgen
+  const prevSat = weekend ? addDays(thisSat, -7) : thisSat;
+  const out = [];
+  for (const t of tasks) {
+    const rule = WEEKEND_RULES[t.g];
+    if (!rule) continue;
+    if (weekend && rule(thisSat)) continue;              // står på listen denne helgen uansett
+    let s = prevSat;
+    for (let i = 0; i < 3 && !rule(s); i++) s = addDays(s, -7);
+    if (!rule(s) || ymd(addDays(s, 1)) < installed) continue;
+    const key = `w:${weekKey(s)}:${t.id}`;
+    if (!done[key]) out.push({ ...t, key });
+  }
+  return out;
+}
+
+// ---------- Rekke av dager ----------
+// Dager der alt på «I dag» ble gjort. Lagres når det skjer, så rekken ikke
+// endrer seg om gjøremål legges til senere.
+let fulldays = load('ryddig.fulldays', {});
+const MILESTONES = [7, 14, 30, 50, 100, 200, 365];
+function streak() {
+  let d = today(), n = 0;
+  if (!fulldays[ymd(d)]) d = addDays(d, -1);            // i dag er ikke ferdig ennå: rekken lever fra i går
+  while (fulldays[ymd(d)]) { n++; d = addDays(d, -1); }
+  return n;
 }
 
 // ---------- Vår og høst ----------
@@ -133,6 +171,12 @@ function toggle(key, scope) {
   saveDone();
   const after = allDone(scopeKeys(scope));
   if (scope === 'stor' && after) { bigLast = ymd(today()); save('ryddig.biglast', bigLast); }
+  if (scope === 'dag' && ymd(viewDate) <= ymd(today())) {
+    if (after) fulldays[ymd(viewDate)] = 1; else delete fulldays[ymd(viewDate)];
+    save('ryddig.fulldays', fulldays);
+  }
+  // Ekstra beskjed i feiringen når rekken når 7, 14, 30 … dager.
+  milestone = (scope === 'dag' && !before && after && ymd(viewDate) === ymd(today()) && MILESTONES.includes(streak())) ? streak() : 0;
   render();
   // Kosefilmen kommer når et gjøremål med ordet «bad» krysses av (f.eks. «Vaske bad»).
   const task = tasks.find(t => t.id === key.split(':').pop());
@@ -145,14 +189,16 @@ function toggle(key, scope) {
 // kind: true = actionfilmen (storrengjøring), 'cozy' = kosefilmen, null = ingen effekt, ellers en vanlig tilfeldig effekt.
 // cozyFirst: vis kosefilmen først.
 let celebrating = false;
+let milestone = 0;
 async function celebrate(kind = false, cozyFirst = false) {
   if (celebrating) return;
   celebrating = true;
+  const m = milestone; milestone = 0;
   try {
     if (cozyFirst) await fxCozy();
     if (kind !== null) await (kind === 'cozy' ? fxCozy : PICK(kind ? EPIC_EFFECTS : EFFECTS))();
   } catch (e) { console.error(e); }
-  showMessage(makeMessage());
+  showMessage({ ...makeMessage(), streak: m });
   celebrating = false;
 }
 
@@ -178,6 +224,7 @@ function makeMessage() {
 function showMessage(m) {
   const el = $('#msg');
   el.innerHTML = `<div class="msgcard">
+    ${m.streak ? `<p class="streakmsg">🔥 ${m.streak} dager på rad med alt gjort! 🔥</p>` : ''}
     <div class="msgemoji">${m.emoji}</div>
     <p class="quote">${esc(m.quote)}</p>
     <p class="who">– ${esc(m.who)}</p>
@@ -208,6 +255,8 @@ function renderDay() {
   if (helg && isH2(d)) tags.push('Annenhver helg');
   if (helg && isH3(d)) tags.push('Hver 3. helg');
   if (!helg && (d.getDay() === 2 || d.getDay() === 4)) tags.push('Tirsdag/torsdag-ekstra');
+  const rekke = streak();
+  if (isToday && rekke >= 2) tags.push(`🔥 ${rekke} dager på rad`);
 
   const seasons = ['var', 'host'].map(seasonInfo).filter(s => s.active);
   const banner = seasons.map(s => `<button class="banner" data-act="tab" data-tab="sesong">${s.type === 'var' ? '🌷 Vårfiksing' : '🍂 Høstfiksing'} pågår – ${s.items.filter(i => done[i.key]).length} av ${s.items.length} gjort ›</button>`).join('');
@@ -224,7 +273,24 @@ function renderDay() {
     ${progress(keys)}
     ${allDone(keys) ? `<div class="alldone">🏆 Alt er gjort! <button class="link" data-act="party">Feire igjen</button></div>` : ''}
     ${plan.map(s => `<section class="card">${s.label ? `<h3>${esc(s.label)}</h3>` : ''}${s.items.map(i => itemHtml(i, 'dag')).join('')}</section>`).join('')}
-    ${helg ? `<p class="hint">«Hver dag» krysses av både lørdag og søndag. Helgegjøremålene krysses av én gang for hele helgen.</p>` : ''}`;
+    ${helg ? `<p class="hint">«Hver dag» krysses av både lørdag og søndag. Helgegjøremålene krysses av én gang for hele helgen.</p>` : weekendPreview(d)}`;
+}
+
+// Kort på hverdager: hva som kommer i helgen (bare til å se på, ikke krysse av).
+function weekendPreview(d) {
+  const sat = addDays(d, 6 - d.getDay()), sun = addDays(sat, 1);
+  const items = [
+    ...byGroup('helg').map(t => t.t),
+    ...(isH2(sat) ? byGroup('helg2').map(t => t.t) : []),
+    ...(isH3(sat) ? byGroup('helg3').map(t => t.t) : []),
+    ...byGroup('sondag').map(t => `${t.t} (søndag)`),
+  ];
+  if (!items.length) return '';
+  const when = sat.getMonth() === sun.getMonth()
+    ? `${sat.getDate()}.–${sun.getDate()}. ${MND[sun.getMonth()]}`
+    : `${sat.getDate()}. ${MND[sat.getMonth()]}–${sun.getDate()}. ${MND[sun.getMonth()]}`;
+  return `<section class="card soon"><h3>Kommer i helgen (${when})</h3>
+    <ul class="plist">${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
 }
 
 function seasonCard(s) {
