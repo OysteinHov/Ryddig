@@ -17,7 +17,9 @@ let tab = 'dag';
 let previewOpen = null;
 let viewDate = today();
 
-const saveTasks = () => save('ryddig.tasks', tasks);
+// Felles liste (sync.js): sender endringen videre hvis felles liste er slått på.
+const syncSet = (path, value) => { if (typeof Sync !== 'undefined') Sync.set(path, value); };
+const saveTasks = () => { save('ryddig.tasks', tasks); syncSet(['tasks'], tasks); };
 // Oppdatering av lagrede gjøremål: matboks-gjøremålet gjelder bare mandag–fredag.
 if (load('ryddig.ver', 1) < 2) {
   const t = tasks.find(x => x.id === 't2');
@@ -168,12 +170,13 @@ function toggle(key, scope) {
   const before = allDone(scopeKeys(scope));
   const checking = !done[key];
   if (done[key]) delete done[key]; else done[key] = Date.now();
-  saveDone();
+  saveDone(); syncSet(['done', key], done[key] || null);
   const after = allDone(scopeKeys(scope));
-  if (scope === 'stor' && after) { bigLast = ymd(today()); save('ryddig.biglast', bigLast); }
+  if (scope === 'stor' && after) { bigLast = ymd(today()); save('ryddig.biglast', bigLast); syncSet(['biglast'], bigLast); }
   if (scope === 'dag' && ymd(viewDate) <= ymd(today())) {
-    if (after) fulldays[ymd(viewDate)] = 1; else delete fulldays[ymd(viewDate)];
-    save('ryddig.fulldays', fulldays);
+    const dk = ymd(viewDate);
+    if (after) fulldays[dk] = 1; else delete fulldays[dk];
+    save('ryddig.fulldays', fulldays); syncSet(['fulldays', dk], after ? 1 : null);
   }
   // Ekstra beskjed i feiringen når rekken når 7, 14, 30 … dager.
   milestone = (scope === 'dag' && !before && after && ymd(viewDate) === ymd(today()) && MILESTONES.includes(streak())) ? streak() : 0;
@@ -344,6 +347,7 @@ function renderMenu() {
       <button class="btn" data-act="export">Lag sikkerhetskopi</button>
       <button class="btn" data-act="import" style="margin-top:8px">Hent sikkerhetskopi</button>
       <input type="file" id="importfile" accept=".json,application/json" hidden></section>
+    ${typeof Sync !== 'undefined' ? Sync.menuHtml() : ''}
     <h2>Rediger gjøremål</h2><p class="muted">Endringene lagres med en gang og gjelder framover.</p>
     ${GROUPS.map(g => `<section class="card"><h3>${esc(g.navn)}</h3><p class="muted small">${esc(g.regel)}</p>
       ${byGroup(g.id).map((t, i, arr) => `<div class="erow">
@@ -357,12 +361,38 @@ function renderMenu() {
     <button class="link danger" data-act="reset">Tilbakestill alle gjøremål til standard</button>`;
 }
 
+// ---------- Felles liste: det som deles ----------
+function localState() {
+  return { tasks, done, fulldays, skipped, rytme, biglast: bigLast, installed, ver: load('ryddig.ver', 1) };
+}
+// Tar imot den felles listen (fra den andre telefonen) og viser den.
+function applyRemote(r) {
+  if (Array.isArray(r.tasks)) { tasks = r.tasks; save('ryddig.tasks', tasks); }
+  done = r.done || {}; saveDone();
+  fulldays = r.fulldays || {}; save('ryddig.fulldays', fulldays);
+  skipped = r.skipped || {}; save('ryddig.skipped', skipped);
+  if (r.rytme) { rytme = r.rytme; save('ryddig.rytme', rytme); }
+  bigLast = r.biglast || null; save('ryddig.biglast', bigLast);
+  if (r.installed && r.installed < installed) { installed = r.installed; save('ryddig.installed', installed); }
+  safeRender();
+}
+// Tegner ikke på nytt mens noen skriver i et felt (da ville teksten forsvunnet).
+let renderLater = false;
+function safeRender() {
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && $('#main').contains(a)) { renderLater = true; return; }
+  render();
+}
+document.addEventListener('focusout', () => { if (renderLater) setTimeout(() => { if (renderLater) { renderLater = false; safeRender(); } }, 50); });
+
 // ---------- Sikkerhetskopi ----------
 // Alt appen lagrer har navn som begynner på «ryddig.». Det samles i én fil.
 let lastBackup = load('ryddig.lastbackup', null);
 async function exportBackup() {
   const data = { app: 'ryddig', laget: new Date().toISOString(), data: {} };
-  for (const k of Object.keys(localStorage)) if (k.startsWith('ryddig.') && k !== 'ryddig.lastbackup') data.data[k] = localStorage.getItem(k);
+  // Oppsettet for felles liste tas ikke med (det limes inn på hver telefon).
+  const skip = ['ryddig.lastbackup', 'ryddig.sync', 'ryddig.syncpushall'];
+  for (const k of Object.keys(localStorage)) if (k.startsWith('ryddig.') && !skip.includes(k)) data.data[k] = localStorage.getItem(k);
   const name = `ryddig-sikkerhetskopi-${ymd(today())}.json`;
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const mark = () => { lastBackup = ymd(today()); save('ryddig.lastbackup', lastBackup); render(); };
@@ -387,10 +417,13 @@ async function importBackup(f) {
     (() => { try { return Array.isArray(JSON.parse(obj.data['ryddig.tasks'])); } catch { return false; } })();
   if (!ok) { alert('Denne fila er ikke en sikkerhetskopi fra Ryddig.'); return; }
   const when = obj.laget ? fmt(new Date(obj.laget)) : 'ukjent dato';
-  if (!confirm(`Hente sikkerhetskopien fra ${when}?\n\nDet som ligger i appen nå, blir erstattet.`)) return;
-  for (const k of Object.keys(localStorage)) if (k.startsWith('ryddig.')) localStorage.removeItem(k);
-  for (const [k, v] of Object.entries(obj.data)) localStorage.setItem(k, v);
+  const shared = typeof Sync !== 'undefined' && Sync.on();
+  if (!confirm(`Hente sikkerhetskopien fra ${when}?\n\nDet som ligger i appen nå, blir erstattet.` +
+    (shared ? '\n\nFelles liste er på, så det blir også erstattet på den andre telefonen.' : ''))) return;
+  for (const k of Object.keys(localStorage)) if (k.startsWith('ryddig.') && k !== 'ryddig.sync') localStorage.removeItem(k);
+  for (const [k, v] of Object.entries(obj.data)) if (k !== 'ryddig.sync') localStorage.setItem(k, v);
   if (obj.laget) save('ryddig.lastbackup', ymd(new Date(obj.laget)));
+  if (shared) save(Sync.PUSH_ALL, true);   // send alt herfra når appen starter igjen
   alert('Ferdig! Sikkerhetskopien er hentet.');
   location.reload();
 }
@@ -424,11 +457,11 @@ document.addEventListener('click', e => {
     case 'export': exportBackup(); return;
     case 'import': $('#importfile').click(); return;
     case 'closemsg': $('#msg').style.display = 'none'; return;
-    case 'skip': if (!confirm('Hoppe over denne sesongen? Listen forsvinner til neste gang.')) return; skipped[id] = true; save('ryddig.skipped', skipped); break;
-    case 'shift': { const k = b.dataset.k, n = k === 'h2' ? 2 : 3; rytme[k] = (rytme[k] + n - 1) % n; save('ryddig.rytme', rytme); break; }
+    case 'skip': if (!confirm('Hoppe over denne sesongen? Listen forsvinner til neste gang.')) return; skipped[id] = true; save('ryddig.skipped', skipped); syncSet(['skipped', id], true); break;
+    case 'shift': { const k = b.dataset.k, n = k === 'h2' ? 2 : 3; rytme[k] = (rytme[k] + n - 1) % n; save('ryddig.rytme', rytme); syncSet(['rytme'], rytme); break; }
     case 'preview': previewOpen = previewOpen === b.dataset.type ? null : b.dataset.type; break;
-    case 'unskip': delete skipped[id]; save('ryddig.skipped', skipped); break;
-    case 'bigreset': bigItems().forEach(i => delete done[i.key]); saveDone(); break;
+    case 'unskip': delete skipped[id]; save('ryddig.skipped', skipped); syncSet(['skipped', id], null); break;
+    case 'bigreset': bigItems().forEach(i => { delete done[i.key]; syncSet(['done', i.key], null); }); saveDone(); break;
     case 'up': case 'down': {
       const i = idx(), t = tasks[i];
       const same = tasks.map((x, j) => [x, j]).filter(([x]) => x.g === t.g).map(([, j]) => j);
