@@ -24,6 +24,18 @@ if (load('ryddig.ver', 1) < 2) {
   if (t && t.g === 'ukedag') t.kunUkedag = true;
   saveTasks(); save('ryddig.ver', 2);
 }
+// Oppdatering 18.12.2026: nye navn på gjøremål, og «støvsuge» før «vaske gulv».
+// Bare gjøremål med uendret gammel tekst byttes, så egne endringer beholdes.
+if (load('ryddig.ver', 1) < 3) {
+  for (const t of tasks) {
+    const nyTekst = DEFAULT_TASKS.find(d => d.id === t.id);
+    if (nyTekst && OLD_TEXTS[t.id] === t.t) t.t = nyTekst.t;
+  }
+  const a = tasks.findIndex(x => x.id === 't29' && x.g === 'stor');
+  const b = tasks.findIndex(x => x.id === 't30' && x.g === 'stor');
+  if (a >= 0 && b >= 0 && a < b) [tasks[a], tasks[b]] = [tasks[b], tasks[a]];
+  saveTasks(); save('ryddig.ver', 3);
+}
 const saveDone = () => save('ryddig.done', done);
 
 // ---------- Dato ----------
@@ -260,6 +272,12 @@ function renderMenu() {
       Hver tredje helg: neste gang er <b>${fmt(nextWeekend(isH3))}</b>.</p>
       <button class="btn" data-act="shift" data-k="h2">Flytt «annenhver» én helg</button>
       <button class="btn" data-act="shift" data-k="h3" style="margin-top:8px">Flytt «hver tredje» én helg</button></section>
+    <section class="card"><h3>💾 Sikkerhetskopi</h3>
+      <p class="muted">Alt i appen ligger bare på denne telefonen. Lag en sikkerhetskopi av og til, og lagre fila i Filer, iCloud, Google Disk eller send den til deg selv. Da kan du hente alt tilbake på en ny telefon.</p>
+      <p class="muted">Sist laget: <b>${lastBackup ? fmt(new Date(lastBackup + 'T00:00')) : 'aldri'}</b></p>
+      <button class="btn" data-act="export">Lag sikkerhetskopi</button>
+      <button class="btn" data-act="import" style="margin-top:8px">Hent sikkerhetskopi</button>
+      <input type="file" id="importfile" accept=".json,application/json" hidden></section>
     <h2>Rediger gjøremål</h2><p class="muted">Endringene lagres med en gang og gjelder framover.</p>
     ${GROUPS.map(g => `<section class="card"><h3>${esc(g.navn)}</h3><p class="muted small">${esc(g.regel)}</p>
       ${byGroup(g.id).map((t, i, arr) => `<div class="erow">
@@ -271,6 +289,44 @@ function renderMenu() {
       <div class="erow add"><input placeholder="Nytt gjøremål …" data-new="${g.id}"><button class="ib addb" data-act="add" data-g="${g.id}" aria-label="Legg til">＋</button></div>
     </section>`).join('')}
     <button class="link danger" data-act="reset">Tilbakestill alle gjøremål til standard</button>`;
+}
+
+// ---------- Sikkerhetskopi ----------
+// Alt appen lagrer har navn som begynner på «ryddig.». Det samles i én fil.
+let lastBackup = load('ryddig.lastbackup', null);
+async function exportBackup() {
+  const data = { app: 'ryddig', laget: new Date().toISOString(), data: {} };
+  for (const k of Object.keys(localStorage)) if (k.startsWith('ryddig.') && k !== 'ryddig.lastbackup') data.data[k] = localStorage.getItem(k);
+  const name = `ryddig-sikkerhetskopi-${ymd(today())}.json`;
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const mark = () => { lastBackup = ymd(today()); save('ryddig.lastbackup', lastBackup); render(); };
+  // På telefonen: åpne «Del»-menyen, så fila kan lagres i Filer eller sendes.
+  const file = new File([blob], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Ryddig – sikkerhetskopi' }); mark(); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  mark();
+  // Ellers (PC): last ned fila.
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+async function importBackup(f) {
+  let obj;
+  try { obj = JSON.parse(await f.text()); } catch { obj = null; }
+  const ok = obj && obj.app === 'ryddig' && obj.data && typeof obj.data === 'object' &&
+    Object.entries(obj.data).every(([k, v]) => k.startsWith('ryddig.') && typeof v === 'string') &&
+    (() => { try { return Array.isArray(JSON.parse(obj.data['ryddig.tasks'])); } catch { return false; } })();
+  if (!ok) { alert('Denne fila er ikke en sikkerhetskopi fra Ryddig.'); return; }
+  const when = obj.laget ? fmt(new Date(obj.laget)) : 'ukjent dato';
+  if (!confirm(`Hente sikkerhetskopien fra ${when}?\n\nDet som ligger i appen nå, blir erstattet.`)) return;
+  for (const k of Object.keys(localStorage)) if (k.startsWith('ryddig.')) localStorage.removeItem(k);
+  for (const [k, v] of Object.entries(obj.data)) localStorage.setItem(k, v);
+  if (obj.laget) save('ryddig.lastbackup', ymd(new Date(obj.laget)));
+  alert('Ferdig! Sikkerhetskopien er hentet.');
+  location.reload();
 }
 
 function render() {
@@ -299,6 +355,8 @@ document.addEventListener('click', e => {
     case 'party': celebrate(); return;
     case 'epic': celebrate(true); return;
     case 'cozy': celebrate('cozy'); return;
+    case 'export': exportBackup(); return;
+    case 'import': $('#importfile').click(); return;
     case 'closemsg': $('#msg').style.display = 'none'; return;
     case 'skip': if (!confirm('Hoppe over denne sesongen? Listen forsvinner til neste gang.')) return; skipped[id] = true; save('ryddig.skipped', skipped); break;
     case 'shift': { const k = b.dataset.k, n = k === 'h2' ? 2 : 3; rytme[k] = (rytme[k] + n - 1) % n; save('ryddig.rytme', rytme); break; }
@@ -326,6 +384,7 @@ document.addEventListener('click', e => {
   render();
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'importfile') { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); return; }
   if (e.target.dataset.wk) {
     const t = tasks.find(x => x.id === e.target.dataset.wk);
     if (t) { t.kunUkedag = e.target.checked; saveTasks(); }

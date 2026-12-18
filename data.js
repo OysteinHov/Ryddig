@@ -18,31 +18,31 @@ const GROUPS = [
 const DEFAULT_TASKS = [
   // Ukedager
   ['ukedag', 'Rydde gulvet'],
-  ['ukedag', 'Legg matboks og drikkeflaske i oppvaskmaskinen', { kunUkedag: true }],
-  ['ukedag', 'Rydd kjøkkenbenk og bord'],
+  ['ukedag', 'Legge matboks og drikkeflaske i oppvaskmaskinen', { kunUkedag: true }],
+  ['ukedag', 'Rydde og vaske over kjøkkenbenk og bord'],
   ['ukedag', 'Vaske smekker'],
   ['ukedag', 'Vaske over barnestol og kjøkkenhjelper'],
-  ['ukedag', 'Sett på oppvaskmaskin'],
+  ['ukedag', 'Sette på oppvaskmaskinen'],
   ['ukedag', 'Finne klær til Astrid'],
-  ['ukedag', 'Sjekk at Luna har mat og vann'],
+  ['ukedag', 'Sjekke at Luna har mat og vann'],
   // Tirsdag og torsdag
   ['ukedag2', 'Tømme kattesand'],
-  ['ukedag2', 'Fylle vann i robotstøvsuger'],
+  ['ukedag2', 'Fylle vann i robotstøvsugeren'],
   ['ukedag2', 'Vaske mat- og vannskål til Luna'],
   // Helg
-  ['helg', 'Finvask'],
+  ['helg', 'Finvask (jobbklær og pene klær)'],
   ['helg', 'Vanlig klesvask'],
-  ['sondag', 'Husk å vaske matboks og drikkeflaske til Astrid'],
+  ['sondag', 'Vaske matboks og drikkeflaske til Astrid'],
   // Annenhver helg
-  ['helg2', 'Sjekk varmepumpe for is'],
+  ['helg2', 'Gå ut og sjekke at det ikke har bygget seg opp is fra varmepumpen'],
   ['helg2', 'Vaske bad'],
   ['helg2', 'Bytte og vaske sengetøy'],
   // Hver 3. helg
-  ['helg3', 'Rengjøre varmepumpe'],
+  ['helg3', 'Rengjøre filtrene i varmepumpen'],
   ['helg3', 'Vanne blomster'],
   // Vår og høst
   ['sesong', 'Vaske vinduer'],
-  ['var', 'Ta ut utemøbler'],
+  ['var', 'Sette ut utemøblene'],
   ['var', 'Sette ut robotgressklipper'],
   ['var', 'Sette ut frisbeegolfkurv'],
   ['var', 'Vaske terrassen'],
@@ -51,9 +51,25 @@ const DEFAULT_TASKS = [
   ['host', 'Vaske og rydde bort grillen'],
   // Storrengjøring
   ['stor', 'Skrubbe og vaske begge bad'],
-  ['stor', 'Vaske gulv oppe og nede'],
-  ['stor', 'Støvsuge gulv oppe og nede'],
+  // Støvsuge først, så vaske. Fast id, så avkrysninger på telefonen følger riktig gjøremål.
+  ['stor', 'Støvsuge gulv oppe og nede', { id: 't30' }],
+  ['stor', 'Vaske gulv oppe og nede', { id: 't29' }],
 ].map(([g, t, extra], i) => ({ id: 't' + (i + 1), g, t, ...(extra || {}) }));
+
+// Gamle standardtekster (før 18.12.2026). Brukes til å oppdatere telefoner som har den gamle listen lagret.
+// Bare tekster brukeren ikke har endret selv, blir byttet ut.
+const OLD_TEXTS = {
+  t2: 'Legg matboks og drikkeflaske i oppvaskmaskinen',
+  t3: 'Rydd kjøkkenbenk og bord',
+  t6: 'Sett på oppvaskmaskin',
+  t8: 'Sjekk at Luna har mat og vann',
+  t10: 'Fylle vann i robotstøvsuger',
+  t12: 'Finvask',
+  t14: 'Husk å vaske matboks og drikkeflaske til Astrid',
+  t15: 'Sjekk varmepumpe for is',
+  t18: 'Rengjøre varmepumpe',
+  t21: 'Ta ut utemøbler',
+};
 // kunUkedag: true betyr at et «Hver dag»-gjøremål ikke vises lørdag og søndag.
 
 // ---------- Tilfeldige, motiverende tekster ----------
