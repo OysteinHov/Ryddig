@@ -1,6 +1,6 @@
 {
-  "name": "Ryddig",
-  "short_name": "Ryddig",
+  "name": "To-do",
+  "short_name": "To-do",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

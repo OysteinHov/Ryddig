@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ryddig</title>
+<title>To-do</title>
 <meta name="theme-color" content="#1F7A6D">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ryddig">
+<meta name="apple-mobile-web-app-title" content="To-do">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root {
@@ -86,8 +86,57 @@
   .ib.addb { background: var(--acc); color: #fff; border-color: var(--acc); font-size: 20px; }
 
   nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
-  .tab { flex: 1; background: none; border: 0; padding: 8px 2px 10px; font: inherit; font-size: 11px; color: var(--muted); cursor: pointer; position: relative; }
-  .tab .ic { display: block; font-size: 22px; margin-bottom: 2px; }
+  .tab { flex: 1; min-width: 0; background: none; border: 0; padding: 8px 1px 10px; font: inherit; font-size: 10.5px; line-height: 1.15; color: var(--muted); cursor: pointer; position: relative; hyphens: manual; }
+  .tab .ic { display: block; font-size: 21px; margin-bottom: 2px; }
+
+  /* Jul */
+  .julhead { font-size: 72px; text-align: center; margin-top: 12px; animation: sway 3s ease-in-out infinite; transform-origin: 50% 90%; }
+  @keyframes sway { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+  .btn.ghost { background: var(--card); color: var(--acc); border: 1px solid var(--line); }
+
+  /* Gaver */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .chip.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .chip .cnt { font-weight: 400; opacity: .75; margin-left: 2px; }
+  .chip.add { border-style: dashed; color: var(--acc); }
+  .chip.on .cnt { opacity: .9; }
+  .isub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .item.done .isub { text-decoration: none; }
+  .calc { display: flex; align-items: flex-end; gap: 8px; }
+  .calc label { flex: 1; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .calc input { display: block; width: 100%; margin-top: 5px; font: inherit; font-size: 18px; font-weight: 700; color: var(--ink); padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #FAFCFB; }
+  .calc span { font-size: 20px; color: var(--muted); padding-bottom: 10px; }
+  .calcres { font-size: 18px; font-weight: 800; color: var(--acc); margin: 12px 2px 4px; }
+  .selrow { display: flex; gap: 6px; margin: -2px 0 12px; }
+  .selrow select { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px; background: #FAFCFB; color: var(--ink); }
+  .erow .btn.ghost { flex: 1; padding: 10px 8px; font-size: 14px; }
+  .erow .btn.ghost:disabled { opacity: .35; }
+  .prow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 4px; font: inherit; color: var(--ink); cursor: pointer; }
+  .pav { flex: 0 0 38px; height: 38px; border-radius: 50%; background: var(--acc2); color: var(--acc); display: grid; place-items: center; font-weight: 800; font-size: 17px; }
+  .pname { flex: 1; min-width: 0; font-size: 16px; }
+  .pname small, .sug small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+  .chev { color: var(--muted); font-size: 22px; }
+  .badge { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 99px; background: #F1F3F2; color: var(--muted); white-space: nowrap; }
+  .badge.warn { background: var(--warn); color: #8A5A00; }
+  .badge.ok { background: var(--acc2); color: var(--acc); }
+  .fld { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 2px 12px; }
+  .fld input, .fld textarea { display: block; width: 100%; margin-top: 5px; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #FAFCFB; resize: vertical; }
+  .wk.big { font-size: 15px; color: var(--ink); margin: 4px 2px 4px; }
+  .grow { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+  .gtxt { flex: 1; min-width: 0; font-size: 16px; }
+  .stat { border: 0; border-radius: 99px; padding: 8px 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; background: #F1F3F2; color: var(--muted); }
+  .stat.s-kjopt { background: var(--warn); color: #8A5A00; }
+  .stat.s-pakket { background: var(--acc2); color: var(--acc); }
+  .sug { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+  .sug span { flex: 1; min-width: 0; font-size: 15px; }
+  .sug.pick { align-items: flex-start; padding: 10px 2px; }
+  .sug .pmeta { color: var(--ink); font-weight: 600; margin-top: 3px; }
+  .sug .pmeta a { color: var(--acc); }
+  .gtxt small { display: block; color: var(--muted); font-size: 13px; }
+  .picked { flex: 0 0 auto; color: var(--acc); font-weight: 800; font-size: 20px; padding: 6px 10px; }
+  a.btn { display: inline-block; text-decoration: none; margin-top: 4px; }
+  .link.back { margin: 8px 0 0; padding-left: 0; }
   .tab.on { color: var(--acc); font-weight: 700; }
   #sbadge { position: absolute; top: 6px; right: calc(50% - 20px); width: 10px; height: 10px; border-radius: 50%; background: #E8590C; display: none; }
 
@@ -103,13 +152,15 @@
 </style>
 </head>
 <body>
-<header><span class="logo">✨ Ryddig</span></header>
+<header><span class="logo">✨ To-do</span></header>
 <main id="main"></main>
 
 <nav class="tabs">
   <button class="tab on" data-tab="dag"><span class="ic">📋</span>I dag</button>
   <button class="tab" data-tab="sesong"><span class="ic">🌷🍂</span>Vår og høst<span id="sbadge"></span></button>
-  <button class="tab" data-tab="stor"><span class="ic"><span class="tabicon-flex">💪</span></span>Storrengjøring</button>
+  <button class="tab" data-tab="stor"><span class="ic"><span class="tabicon-flex">💪</span></span>Stor&shy;rengjøring</button>
+  <button class="tab" data-tab="gaver"><span class="ic">🎁</span>Gaver</button>
+  <button class="tab" data-tab="jul"><span class="ic">🎄</span>Jul</button>
   <button class="tab" data-tab="meny"><span class="ic">⚙️</span>Meny</button>
 </nav>
 

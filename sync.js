@@ -1,4 +1,4 @@
-// Ryddig – felles liste. Deler avkrysninger, gjøremål, helgerytme og rekke
+// To-do (tidligere Ryddig) – felles liste. Deler avkrysninger, gjøremål, helgerytme, rekke, gaver og julelista
 // mellom telefoner via Firebase (gratis tjeneste fra Google).
 // Oppsettet (Firebase-nøkkel og familiekode) limes inn i Meny på hver telefon,
 // så det havner aldri i koden på GitHub.
@@ -140,7 +140,7 @@ const Sync = (() => {
 
   async function invite() {
     const code = makeInvite(cfg);
-    const text = `Bli med i Ryddig-listen vår!\n\n1. Åpne Ryddig → Meny → Felles liste.\n2. Lim inn hele denne meldingen under «Bli med», og trykk «Bli med».\n\n${code}`;
+    const text = `Bli med i To-do-listen vår!\n\n1. Åpne To-do → Meny → Felles liste.\n2. Lim inn hele denne meldingen under «Bli med», og trykk «Bli med».\n\n${code}`;
     if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const el = $('#syncinvtext');
     el.value = text; el.hidden = false; el.select();
@@ -169,7 +169,7 @@ const Sync = (() => {
 
   function menuHtml() {
     if (!cfg) return `<section class="card"><h3>👨‍👩‍👧 Felles liste</h3>
-      <p class="muted">Del avkrysninger og gjøremål med en annen telefon. Følg guiden «Slik lager du felles liste» først.</p>
+      <p class="muted">Del avkrysninger, gjøremål, gaver og julelista med en annen telefon. Følg guiden «Slik lager du felles liste» først.</p>
       <p class="muted"><b>Første telefon:</b> lim inn oppsettet fra Firebase.</p>
       <textarea class="sync" id="syncconfig" rows="4" placeholder="const firebaseConfig = { … }"></textarea>
       <button class="btn" data-act="sync-start">Start felles liste</button>
