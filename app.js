@@ -196,6 +196,16 @@ if (load('ryddig.ver', 1) < 10) {
 if (load('ryddig.ver', 1) < 11) {
   migrateJulvask(); saveTasks(); save('ryddig.ver', 11);
 }
+// Oppdatering 19.12.2026: storrengjøringen byttes ut med punktene fra «Rydde og vaske til julaften»
+// (valgt av brukeren: alt som stod der byttes ut, avkrysningene er hver for seg fra julelista).
+function migrateStor() {
+  if (tasks.some(t => t.g === 'stor' && /^s\d+$/.test(t.id))) return false;   // allerede gjort
+  tasks = tasks.filter(t => t.g !== 'stor').concat(DEFAULT_TASKS.filter(d => d.g === 'stor').map(d => ({ ...d })));
+  return true;
+}
+if (load('ryddig.ver', 1) < 12) {
+  migrateStor(); saveTasks(); save('ryddig.ver', 12);
+}
 // Oppdaterte beskrivelser i GIFT_PICKS: bytter bare tekst som brukeren ikke har endret selv.
 function updatePickOm() {
   let changed = false;
@@ -548,7 +558,7 @@ function seasonCard(s) {
 }
 function renderSeason() {
   const ss = ['var', 'host'].map(seasonInfo).sort((a, b) => (b.active - a.active));
-  return `<h2>Vår og høst</h2><p class="muted">Vår starter første lørdag i mai, høst andre lørdag i oktober. Listene blir liggende her til alt er gjort, selv om det tar flere uker.</p>${ss.map(seasonCard).join('')}`;
+  return `<h2>🍂 Sesong</h2><p class="muted">Vår starter første lørdag i mai, høst andre lørdag i oktober. Listene blir liggende her til alt er gjort, selv om det tar flere uker.</p>${ss.map(seasonCard).join('')}`;
 }
 
 function renderBig() {
@@ -557,7 +567,7 @@ function renderBig() {
   return `<div class="bighead"><div class="flex">💪</div><div class="sponge">🧽</div><div class="sweat">💦</div></div>
     <h2 class="center">Storrengjøring</h2><p class="muted center">Brett opp ermene. Nå tar vi i et tak!</p>
     ${progress(keys)}
-    <section class="card">${items.map(i => itemHtml(i, 'stor')).join('')}</section>
+    <section class="card">${withDel(items, i => itemHtml(i, 'stor'))}</section>
     ${bigLast ? `<p class="muted center">Sist fullført: ${fmt(new Date(bigLast + 'T00:00'))}</p>` : ''}
     ${fin ? `<button class="btn wide" data-act="bigreset">Start ny storrengjøring</button>` : ''}`;
 }
@@ -813,19 +823,19 @@ function renderMenu() {
 // Redigering av én gruppe (brukes i Meny og i Jul-fanen).
 function groupEditHtml(g) {
   return `<section class="card"><h3>${esc(g.navn)}</h3><p class="muted small">${esc(g.regel)}</p>
-      ${byGroup(g.id).map((t, i, arr) => `<div class="erow">
+      ${withDel(byGroup(g.id), (t, i, arr) => `<div class="erow">
         <input value="${esc(t.t)}" data-edit="${t.id}" aria-label="Gjøremål">
         <button class="ib" data-act="up" data-id="${t.id}" ${i === 0 ? 'disabled' : ''} aria-label="Flytt opp">↑</button>
         <button class="ib" data-act="down" data-id="${t.id}" ${i === arr.length - 1 ? 'disabled' : ''} aria-label="Flytt ned">↓</button>
         <button class="ib del" data-act="del" data-id="${t.id}" aria-label="Slett">✕</button></div>
-        ${g.id === 'ukedag' ? `<label class="wk"><input type="checkbox" data-wk="${t.id}" ${t.kunUkedag ? 'checked' : ''}> Bare mandag–fredag</label>` : ''}`).join('')}
+        ${g.id === 'ukedag' ? `<label class="wk"><input type="checkbox" data-wk="${t.id}" ${t.kunUkedag ? 'checked' : ''}> Bare mandag–fredag</label>` : ''}`)}
       <div class="erow add"><input placeholder="${g.jul ? 'Nytt punkt …' : 'Nytt gjøremål …'}" data-new="${g.id}"><button class="ib addb" data-act="add" data-g="${g.id}" aria-label="Legg til">＋</button></div>
     </section>`;
 }
 
 // ---------- Felles liste: det som deles ----------
 function localState() {
-  return { tasks, done, fulldays, skipped, rytme, biglast: bigLast, installed, people, julcats: julCats, handel, julinit: true, handelinit: true, ribbeinit: true, gaveinit: true, bordinit: true, pyntinit: true, vaskinit: true, ver: load('ryddig.ver', 1) };
+  return { tasks, done, fulldays, skipped, rytme, biglast: bigLast, installed, people, julcats: julCats, handel, julinit: true, handelinit: true, ribbeinit: true, gaveinit: true, bordinit: true, pyntinit: true, vaskinit: true, storinit: true, ver: load('ryddig.ver', 1) };
 }
 // Tar imot den felles listen (fra den andre telefonen) og viser den.
 function applyRemote(r) {
@@ -850,6 +860,8 @@ function applyRemote(r) {
     if (!r.pyntinit) { if (removeHusPynt()) syncSet(['tasks'], tasks); syncSet(['pyntinit'], true); }
     // Felles liste fra før den nye «Rydde og vaske»-lista: legg den inn én gang, og del det.
     if (!r.vaskinit) { if (migrateJulvask()) syncSet(['tasks'], tasks); syncSet(['vaskinit'], true); }
+    // Felles liste fra før storrengjøringen fikk julevask-punktene: bytt én gang, og del det.
+    if (!r.storinit) { if (migrateStor()) syncSet(['tasks'], tasks); syncSet(['storinit'], true); }
     save('ryddig.tasks', tasks);
   }
   // Gaver deles også. Mangler de i den felles listen (laget før gavene fantes), sendes de herfra.

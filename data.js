@@ -91,11 +91,22 @@ const DEFAULT_TASKS = [
   ['var', 'Sette ut og vaske grillen'],
   ['host', 'Rydde bort utemøbler'],
   ['host', 'Vaske og rydde bort grillen'],
-  // Storrengjøring
-  ['stor', 'Skrubbe og vaske begge bad'],
-  // Støvsuge først, så vaske. Fast id, så avkrysninger på telefonen følger riktig gjøremål.
-  ['stor', 'Støvsuge gulv oppe og nede', { id: 't30' }],
-  ['stor', 'Vaske gulv oppe og nede', { id: 't29' }],
+  // Storrengjøring: samme punkter som «Rydde og vaske til julaften» (valgt av brukeren 19.12.2026),
+  // men egne id-er (s30–s43), så avkrysningene er hver for seg. Erstattet t28–t30.
+  ['stor', 'Vaske badet oppe', { id: 's30', del: '🧽 Vasking' }],
+  ['stor', 'Vaske badet nede', { id: 's31', del: '🧽 Vasking' }],
+  ['stor', 'Vaske gulvet i stua oppe', { id: 's32', del: '🧽 Vasking' }],
+  ['stor', 'Vaske gulvet nede', { id: 's33', del: '🧽 Vasking' }],
+  ['stor', 'Stue', { id: 's34', del: '🧹 Støvsuge oppe' }],
+  ['stor', 'Barnerom', { id: 's35', del: '🧹 Støvsuge oppe' }],
+  ['stor', 'Soverom', { id: 's36', del: '🧹 Støvsuge oppe' }],
+  ['stor', 'Kontor', { id: 's37', del: '🧹 Støvsuge oppe' }],
+  ['stor', 'Bad', { id: 's38', del: '🧹 Støvsuge oppe', kos: false }],
+  ['stor', 'Gang', { id: 's39', del: '🧹 Støvsuge nede' }],
+  ['stor', 'Vaskerom', { id: 's40', del: '🧹 Støvsuge nede' }],
+  ['stor', 'Kjellerstue', { id: 's41', del: '🧹 Støvsuge nede' }],
+  ['stor', 'Bad', { id: 's42', del: '🧹 Støvsuge nede', kos: false }],
+  ['stor', 'Klesbod', { id: 's43', del: '🧹 Støvsuge nede' }],
   // Jul (faste id-er, så alle telefoner får samme liste). j11–j18 og j20 er slettet (19.12.2026).
   // j14 «Pynte huset» og j15 «Sette opp og pynte juletreet» ble fjernet etter ønske fra brukeren.
   // Borddekorasjoner (lagt til 19.12.2026 etter ønske fra brukeren).
