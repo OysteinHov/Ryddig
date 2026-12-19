@@ -48,7 +48,7 @@ const addJulDefaults = () => tasks.push(...DEFAULT_TASKS.filter(t => JUL_DEFAULT
 // Oppdatering 19.12.2026: den første julelista hadde «Må kjøpes» og «Må fikses».
 // «Må fikses» fordeles: pynt og vask flyttes, resten av standardpunktene slettes.
 // Egne punkter brukeren har lagt til der, flyttes til første kategori.
-const JUL_MOVE = { j14: 'julpynt', j15: 'julpynt', j19: 'julvask' };
+const JUL_MOVE = { j19: 'julvask' };   // j14 og j15 ble flyttet hit før, men er nå fjernet
 function migrateJulfiks() {
   if (!tasks.some(t => t.g === 'julfiks')) return false;
   tasks = tasks.filter(t => t.g !== 'julfiks' || JUL_MOVE[t.id] || !/^j\d+$/.test(t.id));
@@ -104,6 +104,46 @@ function migrateRibbe() {
 if (load('ryddig.ver', 1) < 7) {
   migrateRibbe(); save('ryddig.handel', handel); saveTasks(); save('ryddig.ver', 7);
 }
+// Oppdatering 19.12.2026: «Pynte til julaften» heter nå «Borddekorasjoner» og får nye punkter.
+// Navn og ikon byttes bare hvis brukeren ikke har endret dem selv. Punkter som finnes, beholdes.
+function migrateBord() {
+  const cat = julCats.find(c => c.id === 'julpynt');
+  if (!cat) return false;                     // brukeren har slettet kategorien
+  let changed = false;
+  const ny = DEFAULT_JUL_CATS.find(c => c.id === 'julpynt');
+  if (cat.navn === 'Pynte til julaften') { cat.navn = ny.navn; changed = true; }
+  if (cat.ikon === '🎄') { cat.ikon = ny.ikon; changed = true; }
+  const nye = DEFAULT_TASKS.filter(d => d.g === 'julpynt' && /^j(2[1-9])$/.test(d.id) && !tasks.some(t => t.id === d.id));
+  if (nye.length) {
+    // Legg de nye punktene rett etter de andre i kategorien.
+    let last = -1; tasks.forEach((t, i) => { if (t.g === 'julpynt') last = i; });
+    tasks.splice(last < 0 ? tasks.length : last + 1, 0, ...nye.map(d => ({ ...d })));
+    changed = true;
+  }
+  return changed;
+}
+// Oppdatering 19.12.2026: «Pynte huset» (j14) og «Sette opp og pynte juletreet» (j15) fjernes (valgt av brukeren).
+function removeHusPynt() {
+  const before = tasks.length;
+  tasks = tasks.filter(t => t.id !== 'j14' && t.id !== 'j15');
+  return tasks.length !== before;
+}
+// Oppdatering 19.12.2026: «Rydde og vaske» får brukerens liste (Vasking, Støvsuge oppe, Støvsuge nede).
+// «Vaske og rydde før julaften» (j19) fjernes hvis teksten er uendret. Egne punkter beholdes.
+function migrateJulvask() {
+  if (!julCats.some(c => c.id === 'julvask')) return false;   // brukeren har slettet kategorien
+  let changed = false;
+  const before = tasks.length;
+  tasks = tasks.filter(t => !(t.id === 'j19' && t.t === 'Vaske og rydde før julaften'));
+  if (tasks.length !== before) changed = true;
+  const nye = DEFAULT_TASKS.filter(d => d.g === 'julvask' && d.del && !tasks.some(t => t.id === d.id));
+  if (nye.length) {
+    let last = -1; tasks.forEach((t, i) => { if (t.g === 'julvask') last = i; });
+    tasks.splice(last < 0 ? tasks.length : last + 1, 0, ...nye.map(d => ({ ...d })));
+    changed = true;
+  }
+  return changed;
+}
 // Ribbe: hvor mye som trengs. Gir f.eks. «ca. 3 kg (6 personer × 500 g)».
 function ribbeTekst() {
   const n = +handel.pers, g = +handel.gram || DEFAULT_HANDEL.gram;
@@ -146,6 +186,15 @@ function seedPeople() {
 }
 if (load('ryddig.ver', 1) < 8) {
   seedPeople(); save('ryddig.people', people); save('ryddig.ver', 8);
+}
+if (load('ryddig.ver', 1) < 9) {
+  migrateBord(); save('ryddig.julcats', julCats); saveTasks(); save('ryddig.ver', 9);
+}
+if (load('ryddig.ver', 1) < 10) {
+  removeHusPynt(); saveTasks(); save('ryddig.ver', 10);
+}
+if (load('ryddig.ver', 1) < 11) {
+  migrateJulvask(); saveTasks(); save('ryddig.ver', 11);
 }
 // Oppdaterte beskrivelser i GIFT_PICKS: bytter bare tekst som brukeren ikke har endret selv.
 function updatePickOm() {
@@ -363,13 +412,17 @@ function toggle(key, scope) {
   render();
   // Kosefilmen kommer når et gjøremål med ordet «bad» krysses av (f.eks. «Vaske bad»).
   const task = tasks.find(t => t.id === key.split(':').pop());
-  const bath = checking && task && /(^|\s)bad(\s|$)/i.test(task.t);
+  // «badet» teller også (f.eks. «Vaske badet oppe»). kos: false = aldri (f.eks. «Bad» under støvsuging).
+  const bath = checking && task && task.kos !== false && /(^|\s)bad(et)?(\s|$)/i.test(task.t);
   const finished = !before && after;
-  if (bath) celebrate(finished ? (scope === 'stor') : null, true);
-  else if (finished) celebrate(scope === 'stor');
+  // Storrengjøring = actionfilmen, Jul-fanen = julefilm, ellers en vanlig effekt.
+  const kind = scope === 'stor' ? true : scope.startsWith('jul') ? 'jul' : false;
+  if (bath) celebrate(finished ? kind : null, true);
+  else if (finished) celebrate(kind);
 }
 
-// kind: true = actionfilmen (storrengjøring), 'cozy' = kosefilmen, null = ingen effekt, ellers en vanlig tilfeldig effekt.
+// kind: true = actionfilmen (storrengjøring), 'cozy' = kosefilmen, 'jul' = julefilm (jul.js),
+// null = ingen effekt, ellers en vanlig tilfeldig effekt.
 // cozyFirst: vis kosefilmen først.
 let celebrating = false;
 let milestone = 0;
@@ -379,15 +432,15 @@ async function celebrate(kind = false, cozyFirst = false) {
   const m = milestone; milestone = 0;
   try {
     if (cozyFirst) await fxCozy();
-    if (kind !== null) await (kind === 'cozy' ? fxCozy : PICK(kind ? EPIC_EFFECTS : EFFECTS))();
+    if (kind !== null) await (kind === 'cozy' ? fxCozy : kind === 'jul' ? pickJulEffect() : PICK(kind ? EPIC_EFFECTS : EFFECTS))();
   } catch (e) { console.error(e); }
-  showMessage({ ...makeMessage(), streak: m });
+  const jul = kind === 'jul';
+  showMessage({ ...makeMessage(jul ? TXT_JUL : TXT), streak: m, btn: jul ? 'God jul! 🎅' : '' });
   celebrating = false;
 }
 
-// Lager en ny tekst som ikke har vært vist før.
-function makeMessage() {
-  const T = TXT;
+// Lager en ny tekst som ikke har vært vist før. T = TXT (vanlig) eller TXT_JUL (jul og gaver).
+function makeMessage(T = TXT) {
   const patterns = [
     () => `«Den som ${PICK(T.acts)}, ${PICK(T.cons)}.»`,
     () => `«${PICK(T.subj)} ${PICK(T.pred)}.»`,
@@ -412,7 +465,7 @@ function showMessage(m) {
     <p class="quote">${esc(m.quote)}</p>
     <p class="who">– ${esc(m.who)}</p>
     ${m.closer ? `<p class="closer">${esc(m.closer)}</p>` : ''}
-    <button class="btn" data-act="closemsg">Takk, mester 🙏</button>
+    <button class="btn" data-act="closemsg">${esc(m.btn || 'Takk, mester 🙏')}</button>
   </div>`;
   el.style.display = 'flex';
 }
@@ -544,7 +597,7 @@ function julCatHtml(c) {
         <button class="btn ghost" data-act="julcatmove" data-d="1" ${pos === julCats.length - 1 ? 'disabled' : ''}>Flytt til høyre ›</button></div>
       <label class="wk big"><input type="checkbox" data-cathandel="${esc(c.id)}" ${c.handel ? 'checked' : ''}> Handleliste (deles inn etter hva varene skal brukes til, med knapper for butikkavdelinger)</label>
       ${c.handel ? '' : `<h3 style="margin-top:14px">Punkter</h3>
-      ${byGroup(c.id).map((t, i, arr) => editRow(t, i, arr, 'Punkt')).join('')}
+      ${withDel(byGroup(c.id), (t, i, arr) => editRow(t, i, arr, 'Punkt'))}
       <div class="erow add"><input placeholder="Nytt punkt …" data-new="${esc(c.id)}"><button class="ib addb" data-act="add" data-g="${esc(c.id)}" aria-label="Legg til">＋</button></div>`}
       </section>
       ${c.handel ? handelEditHtml(c) : ''}
@@ -555,9 +608,20 @@ function julCatHtml(c) {
   return `<section class="card"><h3>${c.ikon ? c.ikon + ' ' : ''}${esc(c.navn)}</h3>
       ${progress(keys)}
       ${allDone(keys) ? `<div class="alldone">🏆 Alt her er gjort!</div>` : ''}
-      ${items.length ? items.map(i => itemHtml(i, 'jul:' + c.id)).join('') : '<p class="muted">Ingenting her ennå. Trykk «Rediger» for å legge til punkter.</p>'}
+      ${items.length ? withDel(items, i => itemHtml(i, 'jul:' + c.id)) : '<p class="muted">Ingenting her ennå. Trykk «Rediger» for å legge til punkter.</p>'}
     </section>
     <button class="btn wide ghost" data-act="juledit">✏️ Rediger «${esc(c.navn)}»</button>`;
+}
+// Punkter med overskrift (del), f.eks. «🧹 Støvsuge oppe». Overskriften vises der den skifter.
+// Punkter uten overskrift etter en overskrift havner under «Andre punkter».
+function withDel(list, row) {
+  let prev = '';
+  return list.map((t, i, arr) => {
+    const d = t.del || '';
+    const head = d !== prev ? `<h4 class="delh">${esc(d || 'Andre punkter')}</h4>` : '';
+    prev = d;
+    return head + row(t, i, arr);
+  }).join('');
 }
 function editRow(t, i, arr, label) {
   return `<div class="erow">
@@ -726,7 +790,9 @@ function renderMenu() {
       <p class="muted" style="margin-top:14px">Storrengjøring-feiringen kommer bare når en storrengjøring er ferdig. Den varer i ca. 13 sekunder.</p>
       <button class="btn" data-act="epic">💪 Test storrengjøring-feiringen</button>
       <p class="muted" style="margin-top:14px">Kosefilmen kommer når noen krysser av et gjøremål med ordet «bad», for eksempel «Vaske bad».</p>
-      <button class="btn" data-act="cozy" style="background:#c2577a">❤️ Se kosefilmen</button></section>
+      <button class="btn" data-act="cozy" style="background:#c2577a">❤️ Se kosefilmen</button>
+      <p class="muted" style="margin-top:14px">Julefilmene kommer når en liste i Jul-fanen er ferdig, og når en julegave blir kjøpt eller pakket. Det er ${JUL_EFFECTS.length} forskjellige.</p>
+      <button class="btn" data-act="julfilm" style="background:#c92a2a">🎄 Se en julefilm</button></section>
     <section class="card"><h3>📆 Helgerytme</h3>
       <p class="muted">Annenhver helg: neste gang er <b>${fmt(nextWeekend(isH2))}</b>.<br>
       Hver tredje helg: neste gang er <b>${fmt(nextWeekend(isH3))}</b>.</p>
@@ -759,7 +825,7 @@ function groupEditHtml(g) {
 
 // ---------- Felles liste: det som deles ----------
 function localState() {
-  return { tasks, done, fulldays, skipped, rytme, biglast: bigLast, installed, people, julcats: julCats, handel, julinit: true, handelinit: true, ribbeinit: true, gaveinit: true, ver: load('ryddig.ver', 1) };
+  return { tasks, done, fulldays, skipped, rytme, biglast: bigLast, installed, people, julcats: julCats, handel, julinit: true, handelinit: true, ribbeinit: true, gaveinit: true, bordinit: true, pyntinit: true, vaskinit: true, ver: load('ryddig.ver', 1) };
 }
 // Tar imot den felles listen (fra den andre telefonen) og viser den.
 function applyRemote(r) {
@@ -778,6 +844,12 @@ function applyRemote(r) {
     if (!r.handelinit) { if (migrateHandel()) { save('ryddig.julcats', julCats); syncSet(['tasks'], tasks); syncSet(['julcats'], julCats); } syncSet(['handelinit'], true); }
     // Felles liste fra før ribbelista: bytt innkjøpslista én gang, og del det.
     if (!r.ribbeinit) { if (migrateRibbe()) syncSet(['tasks'], tasks); syncSet(['ribbeinit'], true); }
+    // Felles liste fra før «Borddekorasjoner»: nytt navn og nye punkter én gang, og del det.
+    if (!r.bordinit) { if (migrateBord()) { save('ryddig.julcats', julCats); syncSet(['tasks'], tasks); syncSet(['julcats'], julCats); } syncSet(['bordinit'], true); }
+    // Felles liste fra før «Pynte huset» og juletreet ble fjernet: fjern dem én gang, og del det.
+    if (!r.pyntinit) { if (removeHusPynt()) syncSet(['tasks'], tasks); syncSet(['pyntinit'], true); }
+    // Felles liste fra før den nye «Rydde og vaske»-lista: legg den inn én gang, og del det.
+    if (!r.vaskinit) { if (migrateJulvask()) syncSet(['tasks'], tasks); syncSet(['vaskinit'], true); }
     save('ryddig.tasks', tasks);
   }
   // Gaver deles også. Mangler de i den felles listen (laget før gavene fantes), sendes de herfra.
@@ -919,7 +991,12 @@ document.addEventListener('click', e => {
     case 'gsug':
       if (!p) return;
       (p.gaver = p.gaver || []).push({ id: 'g' + Date.now().toString(36), t: b.dataset.t, ar: julAr(), status: 'ide' }); savePeople(); break;
-    case 'gstat': { const g = gift(); if (!g) return; g.status = NEXT_STATUS[g.status] || 'ide'; savePeople(); break; }
+    case 'gstat': {
+      const g = gift(); if (!g) return; g.status = NEXT_STATUS[g.status] || 'ide'; savePeople();
+      // Julefilm når en gave blir kjøpt eller pakket.
+      if (g.status === 'kjopt' || g.status === 'pakket') { render(); celebrate('jul'); return; }
+      break;
+    }
     case 'gdel': { const g = gift(); if (!g || !confirm(`Slette «${g.t}»?`)) return; p.gaver = p.gaver.filter(x => x !== g); savePeople(); break; }
     case 'gsuggest': if (!p) return; if (sugOpen === p.id) sugOffset = 0; sugOpen = p.id; break;
     case 'gmore': sugOffset += 6; break;
@@ -943,6 +1020,7 @@ document.addEventListener('click', e => {
     case 'party': celebrate(); return;
     case 'epic': celebrate(true); return;
     case 'cozy': celebrate('cozy'); return;
+    case 'julfilm': celebrate('jul'); return;
     case 'export': exportBackup(); return;
     case 'import': $('#importfile').click(); return;
     case 'closemsg': $('#msg').style.display = 'none'; return;
@@ -954,7 +1032,7 @@ document.addEventListener('click', e => {
     case 'up': case 'down': {
       const i = idx(), t = tasks[i];
       // Samme gruppe (og i handlelister samme inndeling).
-      const same = tasks.map((x, j) => [x, j]).filter(([x]) => x.g === t.g && (x.til || '') === (t.til || '')).map(([, j]) => j);
+      const same = tasks.map((x, j) => [x, j]).filter(([x]) => x.g === t.g && (x.til || '') === (t.til || '') && (x.del || '') === (t.del || '')).map(([, j]) => j);
       const pos = same.indexOf(i), j = same[pos + (b.dataset.act === 'up' ? -1 : 1)];
       if (j == null) return;
       [tasks[i], tasks[j]] = [tasks[j], tasks[i]]; saveTasks(); break;

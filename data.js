@@ -19,7 +19,7 @@ const GROUPS = [
 // Kategoriene lagres i ryddig.julcats. Gjøremålene har kategoriens id som gruppe (g).
 // Krysses av én gang per jul, og starter på nytt neste år.
 const DEFAULT_JUL_CATS = [
-  { id: 'julpynt', navn: 'Pynte til julaften', ikon: '🎄' },
+  { id: 'julpynt', navn: 'Borddekorasjoner', ikon: '🍽️' },   // het «Pynte til julaften» før 19.12.2026
   { id: 'julvask', navn: 'Rydde og vaske til julaften', ikon: '🧽' },
   { id: 'julkjop', navn: 'Innkjøpsliste til julaften', ikon: '🛒', handel: true },
 ];
@@ -96,10 +96,32 @@ const DEFAULT_TASKS = [
   // Støvsuge først, så vaske. Fast id, så avkrysninger på telefonen følger riktig gjøremål.
   ['stor', 'Støvsuge gulv oppe og nede', { id: 't30' }],
   ['stor', 'Vaske gulv oppe og nede', { id: 't29' }],
-  // Jul (faste id-er, så alle telefoner får samme liste). j11–j13, j16–j18 og j20 er slettet (19.12.2026).
-  ['julpynt', 'Pynte huset', { id: 'j14' }],
-  ['julpynt', 'Sette opp og pynte juletreet', { id: 'j15' }],
-  ['julvask', 'Vaske og rydde før julaften', { id: 'j19' }],
+  // Jul (faste id-er, så alle telefoner får samme liste). j11–j18 og j20 er slettet (19.12.2026).
+  // j14 «Pynte huset» og j15 «Sette opp og pynte juletreet» ble fjernet etter ønske fra brukeren.
+  // Borddekorasjoner (lagt til 19.12.2026 etter ønske fra brukeren).
+  ['julpynt', 'Rød duk på spisebordet', { id: 'j21' }],
+  ['julpynt', 'Gullservice', { id: 'j22' }],
+  ['julpynt', 'Glass', { id: 'j23' }],
+  ['julpynt', 'Hente ekstra stoler', { id: 'j24' }],
+  ['julpynt', 'Fine tallerkener', { id: 'j25' }],
+  ['julpynt', 'Generell pynt på bordet', { id: 'j26' }],
+  ['julpynt', 'Brus, øl og akevitt', { id: 'j27' }],
+  // Rydde og vaske: del = overskrift i lista (valgt av brukeren 19.12.2026, erstattet j19 «Vaske og rydde før julaften»).
+  // kos: false = gir ikke kosefilmen, selv om teksten er «Bad» (kosefilmen er for å vaske badet, ikke støvsuge det).
+  ['julvask', 'Vaske badet oppe', { id: 'j30', del: '🧽 Vasking' }],
+  ['julvask', 'Vaske badet nede', { id: 'j31', del: '🧽 Vasking' }],
+  ['julvask', 'Vaske gulvet i stua oppe', { id: 'j32', del: '🧽 Vasking' }],
+  ['julvask', 'Vaske gulvet nede', { id: 'j33', del: '🧽 Vasking' }],
+  ['julvask', 'Stue', { id: 'j34', del: '🧹 Støvsuge oppe' }],
+  ['julvask', 'Barnerom', { id: 'j35', del: '🧹 Støvsuge oppe' }],
+  ['julvask', 'Soverom', { id: 'j36', del: '🧹 Støvsuge oppe' }],
+  ['julvask', 'Kontor', { id: 'j37', del: '🧹 Støvsuge oppe' }],
+  ['julvask', 'Bad', { id: 'j38', del: '🧹 Støvsuge oppe', kos: false }],
+  ['julvask', 'Gang', { id: 'j39', del: '🧹 Støvsuge nede' }],
+  ['julvask', 'Vaskerom', { id: 'j40', del: '🧹 Støvsuge nede' }],
+  ['julvask', 'Kjellerstue', { id: 'j41', del: '🧹 Støvsuge nede' }],
+  ['julvask', 'Bad', { id: 'j42', del: '🧹 Støvsuge nede', kos: false }],
+  ['julvask', 'Klesbod', { id: 'j43', del: '🧹 Støvsuge nede' }],
   // Innkjøpsliste: til = hva varen brukes til, avd = butikkavdeling (se DEFAULT_HANDEL).
   // Byttet 19.12.2026 til brukerens egen ribbeliste (r1–r11). Andre varer legges inn i appen ved behov.
   // mengde: 'ribbe' = appen regner ut hvor mye som trengs (antall personer × gram per person).
@@ -194,6 +216,44 @@ const TXT = {
     'Astrid er stolt av dere. Eller sulten. Vanskelig å si.', 'Pus og baby godkjenner.', 'Dine forfedre ville vært stolte (og litt sjalu).', 'Tusen mil begynner med ett støvsugertak.',
   ],
   emoji: ['🏮', '🐉', '🍵', '🧹', '🧽', '🪭', '☯️', '🐼', '🎋', '✨', '🧼', '🐱', '🏯'],
+};
+
+// Visdomstekster med juletema (etter julefilmene, jul.js). Samme oppbygging som TXT.
+const TXT_JUL = {
+  vise: [
+    'Julenissen (etter tredje pepperkake)', 'Nissen på låven', 'Luna, i nisselue mot sin vilje', 'Astrid, 19 måneder, nisse i opplæring',
+    'En eldgammel julekalender', 'Mester Wu, i nisselue', 'Pepperkakemannen (rett før han ble spist)', 'Super-Astrid',
+    'Natteheltinnen, fra et tak i regnet', 'Reinsdyr-Luna (fortsatt uten tunfisk)', 'Den vise marsipangrisen', 'Støvnissen (beseiret)',
+  ],
+  acts: [
+    'pakker inn gavene før lillejulaften', 'finner teipen på første forsøk', 'støvsuger under juletreet', 'holder katten unna treet (nesten)',
+    'kjøper ribba i tide', 'vasker badet før gjestene kommer', 'gjemmer gavene der ingen finner dem', 'husker hvem som skal ha hva',
+    'dekker bordet med gullservice', 'tar oppvasken etter julemiddagen', 'henter de ekstra stolene før noen må stå',
+  ],
+  cons: [
+    'får en jul uten stress', 'havner på snillelista for alltid', 'får det største riskremfatet', 'finner mandelen i ånden',
+    'får ro når klokkene ringer julen inn', 'slipper å lete etter saksa klokka 23 på lillejulaften', 'blir husket av nissen',
+  ],
+  subj: [
+    'Et pyntet bord', 'Et juletre uten katt i', 'En ferdig pakket gave', 'Sprø svor', 'Et rent bad på julaften', 'Gullservicen',
+    'En skål riskrem', 'En stue som lukter gran', 'En katt i nisselue', 'Ei glad jente med pepperkakesmuler', 'Rød duk på spisebordet',
+  ],
+  pred: [
+    'er den beste julegaven', 'lyser sterkere enn stjerna i toppen', 'er verdt mer enn hele julekalenderen', 'er julens egentlige mirakel',
+    'varmer bedre enn peisen', 'er grunnen til at nissen smiler', 'slår alle julefilmer på TV',
+  ],
+  did: [
+    'beseiret du julestresset', 'pakket du inn kaoset', 'sendte du Støvnissen på dør', 'gjorde du huset klart for jul', 'reddet du julen (igjen)',
+  ],
+  tomorrow: [
+    'kommer julefreden', 'kan du spise ribbe med god samvittighet', 'er det én dag nærmere julaften', 'skal Luna sove under treet',
+    'venter grøt, mandel og marsipangris',
+  ],
+  closer: [
+    'God jul! 🎄', 'Nå kan du ta en pepperkake. Eller fem.', 'Nissen har notert seg dette.', 'Luna godkjenner. Og ber om ribbe.',
+    'Astrid sier: «Ho ho!»', 'Julefreden senker seg. Nesten.', 'Super-Astrid takker for innsatsen.', 'Natteheltinnen våker over stua i natt.',
+  ],
+  emoji: ['🎄', '🎅', '⭐', '🎁', '❄️', '🦌', '🕯️', '🍪', '☃️', '🔔'],
 };
 
 // ---------- Forslagsbank for gaver ----------

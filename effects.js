@@ -337,8 +337,9 @@ function banner(ctx, W, y, text, size = 26) {
 
 // Luna: svart katt med hvit snute, bryst og poter.
 // o.pose: 'sit' (forfra) eller 'run' (fra siden, mot høyre). o.blink, o.wink, o.flip, o.rot
+// o.fur / o.belly / o.stripes: andre farger og striper (brukes til kosetiger-Luna i jul.js).
 function drawLuna(ctx, x, y, s, o = {}) {
-  const t = o.t || 0, B = '#1b1b1f', W = '#fafafa', EYE = '#c8e64a', PINK = '#f29bb0';
+  const t = o.t || 0, B = o.fur || '#1b1b1f', W = o.belly || '#fafafa', EYE = '#c8e64a', PINK = '#f29bb0', ST = o.stripes;
   ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale(s * (o.flip ? -1 : 1), s);
   ctx.lineCap = 'round';
   if (o.pose === 'run') {
@@ -355,6 +356,7 @@ function drawLuna(ctx, x, y, s, o = {}) {
     });
     ell(ctx, B, 0, -34, 42, 20);
     ell(ctx, W, 10, -22, 24, 8);
+    if (ST) { ctx.strokeStyle = ST; ctx.lineWidth = 4; ctx.beginPath(); for (const sx of [-28, -14, 0, 14]) { ctx.moveTo(sx, -53); ctx.quadraticCurveTo(sx + 5, -42, sx, -32); } ctx.stroke(); }
     // hode
     ell(ctx, B, 42, -52, 21, 19);
     tri(ctx, B, 28, -62, 32, -86, 44, -68); tri(ctx, B, 42, -68, 52, -88, 58, -62);
@@ -386,6 +388,16 @@ function drawLuna(ctx, x, y, s, o = {}) {
     // hvit bles og snute
     tri(ctx, W, -7, -80, 0, -110, 7, -80);
     ell(ctx, W, 0, -74, 18, 13);
+    if (ST) {
+      // tigerstriper på kropp, panne og kinn
+      ctx.strokeStyle = ST; ctx.lineWidth = 4.5; ctx.beginPath();
+      for (const d of [-1, 1]) {
+        for (const yy of [-58, -42, -26]) { ctx.moveTo(d * 32, yy); ctx.quadraticCurveTo(d * 22, yy + 3, d * 18, yy + 9); }
+        ctx.moveTo(d * 31, -86); ctx.lineTo(d * 20, -83); ctx.moveTo(d * 30, -78); ctx.lineTo(d * 21, -77);
+      }
+      ctx.moveTo(-10, -112); ctx.lineTo(-6, -102); ctx.moveTo(10, -112); ctx.lineTo(6, -102); ctx.moveTo(0, -116); ctx.lineTo(0, -108);
+      ctx.stroke();
+    }
     // øyne
     const eye = (ex, closed) => {
       if (closed) { ctx.strokeStyle = B; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(ex, -92, 6, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); return; }

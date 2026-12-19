@@ -1,6 +1,6 @@
 // Gjør at appen åpner selv uten nett. Henter alltid nyeste versjon når det er nett.
-const CACHE = 'ryddig-v21';
-const FILES = ['./', 'index.html', 'app.js', 'data.js', 'effects.js', 'epic.js', 'cozy.js', 'sync.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'ryddig-v25';
+const FILES = ['./', 'index.html', 'app.js', 'data.js', 'effects.js', 'epic.js', 'cozy.js', 'jul.js', 'sync.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
