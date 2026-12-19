@@ -147,6 +147,16 @@ function seedPeople() {
 if (load('ryddig.ver', 1) < 8) {
   seedPeople(); save('ryddig.people', people); save('ryddig.ver', 8);
 }
+// Oppdaterte beskrivelser i GIFT_PICKS: bytter bare tekst som brukeren ikke har endret selv.
+function updatePickOm() {
+  let changed = false;
+  for (const p of people) {
+    const pk = p.liste && GIFT_PICKS[p.liste];
+    if (pk && pk.omGammel && pk.omGammel.includes(p.om)) { p.om = pk.om; changed = true; }
+  }
+  return changed;
+}
+if (updatePickOm()) save('ryddig.people', people);
 let claudeOpen = null;      // personen vi har laget Claude-tekst for
 let julEdit = false;        // redigering av julelista
 let julFilter = null;       // kategorien som vises i Jul-fanen (null = den første)
@@ -672,7 +682,7 @@ function renderPerson(p) {
     const kr = n => n.toLocaleString('no') + ' kr';
     picks = `<section class="card"><h3>🎯 Gaveforslag til ${esc(p.navn)}</h3>
       <div class="chips">${GIFT_KATS.map(([k, navn]) => `<button class="chip ${pickKat === k ? 'on' : ''}" data-act="pkat" data-k="${k}">${navn}</button>`).join('')}</div>
-      ${pk.forslag.filter(f => f.kat === pickKat).map(f => `<div class="sug pick"><span><b>${esc(f.t)}</b><small>${esc(f.hvorfor)}</small>
+      ${pk.forslag.filter(f => f.kat === pickKat).sort((a, b) => (b.ny ? 1 : 0) - (a.ny ? 1 : 0)).map(f => `<div class="sug pick"><span><b>${esc(f.t)}</b>${f.ny ? ' <em class="nytt">Nytt</em>' : ''}<small>${esc(f.hvorfor)}</small>
         <small class="pmeta">${f.sjekket === false ? 'ca. ' : ''}${kr(f.pris)} · ${esc(f.butikk)}${f.url ? ` · <a href="${esc(f.url)}" target="_blank" rel="noopener">Se varen ↗</a>` : ''}</small></span>
         ${have.has(f.t.toLowerCase()) ? '<span class="picked" aria-label="Lagt til">✓</span>'
           : `<button class="ib addb" data-act="gpick" data-t="${esc(f.t)}" data-pris="${f.pris}" data-butikk="${esc(f.butikk)}" aria-label="Legg til som idé">＋</button>`}</div>`).join('')}
@@ -775,6 +785,7 @@ function applyRemote(r) {
     people = r.people;
     // Felles liste fra før de håndplukkede gaveforslagene: legg inn personene én gang, og del det.
     if (!r.gaveinit) { if (seedPeople()) syncSet(['people'], people); syncSet(['gaveinit'], true); }
+    if (updatePickOm()) syncSet(['people'], people);
     save('ryddig.people', people);
   }
   else { if (people.length) syncSet(['people'], people); if (!r.gaveinit) syncSet(['gaveinit'], true); }
